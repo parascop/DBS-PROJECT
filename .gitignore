@@ -8,3 +8,5 @@ dist/
 coverage/
 .DS_Store
 
+
+backend/hall_of_fame.db
