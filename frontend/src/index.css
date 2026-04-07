@@ -6,11 +6,11 @@
 
 html {
   background:
-    linear-gradient(rgba(23, 23, 23, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(23, 23, 23, 0.06) 1px, transparent 1px),
-    radial-gradient(circle at top left, rgba(255, 213, 79, 0.14), transparent 26%),
-    radial-gradient(circle at top right, rgba(255, 144, 232, 0.10), transparent 22%),
-    linear-gradient(180deg, #fbf8f2 0%, #f6f1e8 100%);
+    linear-gradient(rgba(23, 23, 23, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 23, 23, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at top left, rgba(255, 213, 79, 0.12), transparent 24%),
+    radial-gradient(circle at top right, rgba(255, 144, 232, 0.08), transparent 20%),
+    linear-gradient(180deg, #f2ecdf 0%, #e8dfcf 100%);
   background-size: 28px 28px, 28px 28px, auto, auto, auto;
   background-position: 0 0, 0 0, 0 0, 100% 0, 0 0;
 }
