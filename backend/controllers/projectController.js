@@ -1,19 +1,32 @@
 import mongoose from "mongoose";
 import Project from "../models/Project.js";
+import ProjectCategory from "../models/ProjectCategory.js";
+import ProjectLike from "../models/ProjectLike.js";
+import ProjectTechStack from "../models/ProjectTechStack.js";
+import {
+  deleteProjectRelations,
+  hydrateProjects,
+  normalizeArray,
+  syncProjectRelations
+} from "../utils/projectRelations.js";
 
-const normalizeArray = (value) => {
-  if (Array.isArray(value)) {
-    return value.map((item) => item.trim()).filter(Boolean);
+const applyProjectIdFilter = (query, projectIds) => {
+  const normalizedIds = [...new Set(projectIds.map((projectId) => projectId.toString()))];
+
+  if (!normalizedIds.length) {
+    query._id = { $in: [] };
+    return;
   }
 
-  if (typeof value === "string") {
-    return value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
+  if (query._id?.$in) {
+    const existingIds = new Set(query._id.$in.map((projectId) => projectId.toString()));
+    query._id = {
+      $in: normalizedIds.filter((projectId) => existingIds.has(projectId))
+    };
+    return;
   }
 
-  return [];
+  query._id = { $in: normalizedIds };
 };
 
 export const createProject = async (req, res) => {
@@ -28,16 +41,17 @@ export const createProject = async (req, res) => {
       title,
       description,
       githubUrl,
-      techStack: normalizeArray(techStack),
-      categories: normalizeArray(categories),
       student: req.user._id
     });
 
+    await syncProjectRelations(project._id, techStack, categories);
+
     const populatedProject = await project.populate("student", "fullName email batchYear role");
+    const hydratedProject = await hydrateProjects(populatedProject);
 
     return res.status(201).json({
       message: "Project submitted for admin approval",
-      project: populatedProject
+      project: hydratedProject
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -67,11 +81,17 @@ export const getProjects = async (req, res) => {
     }
 
     if (tech) {
-      query.techStack = { $in: tech.split(",").map((item) => item.trim()) };
+      const techProjectIds = await ProjectTechStack.distinct("project", {
+        name: { $in: normalizeArray(tech) }
+      });
+      applyProjectIdFilter(query, techProjectIds);
     }
 
     if (category) {
-      query.categories = { $in: category.split(",").map((item) => item.trim()) };
+      const categoryProjectIds = await ProjectCategory.distinct("project", {
+        name: { $in: normalizeArray(category) }
+      });
+      applyProjectIdFilter(query, categoryProjectIds);
     }
 
     if (studentId && mongoose.Types.ObjectId.isValid(studentId)) {
@@ -83,20 +103,26 @@ export const getProjects = async (req, res) => {
     }
 
     if (search) {
+      const searchRegex = new RegExp(search, "i");
+      const relatedProjectIds = [
+        ...(await ProjectTechStack.distinct("project", { name: searchRegex })),
+        ...(await ProjectCategory.distinct("project", { name: searchRegex }))
+      ];
+
       query.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
-        { techStack: { $regex: search, $options: "i" } },
-        { categories: { $regex: search, $options: "i" } }
+        { title: searchRegex },
+        { description: searchRegex },
+        { _id: { $in: [...new Set(relatedProjectIds.map((projectId) => projectId.toString()))] } }
       ];
     }
 
     const projects = await Project.find(query)
       .populate("student", "fullName email batchYear role")
       .sort({ createdAt: -1 });
+    const hydratedProjects = await hydrateProjects(projects);
 
     if (sort === "popular") {
-      projects.sort((first, second) => {
+      hydratedProjects.sort((first, second) => {
         const likesDiff = (second.likes?.length || 0) - (first.likes?.length || 0);
         if (likesDiff !== 0) {
           return likesDiff;
@@ -106,7 +132,7 @@ export const getProjects = async (req, res) => {
       });
     }
 
-    return res.json({ projects });
+    return res.json({ projects: hydratedProjects });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -129,7 +155,9 @@ export const getProjectById = async (req, res) => {
       return res.status(403).json({ message: "Project is not publicly available" });
     }
 
-    return res.json({ project });
+    const hydratedProject = await hydrateProjects(project);
+
+    return res.json({ project: hydratedProject });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -153,19 +181,23 @@ export const updateProject = async (req, res) => {
     if (title !== undefined) project.title = title;
     if (description !== undefined) project.description = description;
     if (githubUrl !== undefined) project.githubUrl = githubUrl;
-    if (techStack !== undefined) project.techStack = normalizeArray(techStack);
-    if (categories !== undefined) project.categories = normalizeArray(categories);
 
     if (req.user.role !== "admin") {
       project.approvalStatus = "pending";
     }
 
     await project.save();
+    await syncProjectRelations(
+      project._id,
+      techStack !== undefined ? techStack : undefined,
+      categories !== undefined ? categories : undefined
+    );
     await project.populate("student", "fullName email batchYear role");
+    const hydratedProject = await hydrateProjects(project);
 
     return res.json({
       message: "Project updated successfully",
-      project
+      project: hydratedProject
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -185,6 +217,7 @@ export const deleteProject = async (req, res) => {
       return res.status(403).json({ message: "Not allowed to delete this project" });
     }
 
+    await deleteProjectRelations(project._id);
     await project.deleteOne();
 
     return res.json({ message: "Project deleted successfully" });
@@ -201,21 +234,26 @@ export const toggleLikeProject = async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    const userId = req.user._id.toString();
-    const hasLiked = project.likes.some((likeId) => likeId.toString() === userId);
+    const existingLike = await ProjectLike.findOne({
+      project: project._id,
+      user: req.user._id
+    });
 
-    if (hasLiked) {
-      project.likes = project.likes.filter((likeId) => likeId.toString() !== userId);
+    if (existingLike) {
+      await existingLike.deleteOne();
     } else {
-      project.likes.push(req.user._id);
+      await ProjectLike.create({
+        project: project._id,
+        user: req.user._id
+      });
     }
 
-    await project.save();
+    const likesCount = await ProjectLike.countDocuments({ project: project._id });
 
     return res.json({
-      message: hasLiked ? "Project unliked" : "Project liked",
-      likesCount: project.likes.length,
-      liked: !hasLiked
+      message: existingLike ? "Project unliked" : "Project liked",
+      likesCount,
+      liked: !existingLike
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -241,10 +279,11 @@ export const updateProjectApproval = async (req, res) => {
 
     project.approvalStatus = approvalStatus;
     await project.save();
+    const hydratedProject = await hydrateProjects(project);
 
     return res.json({
       message: `Project marked as ${approvalStatus}`,
-      project
+      project: hydratedProject
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });

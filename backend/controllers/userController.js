@@ -1,5 +1,6 @@
 import Project from "../models/Project.js";
 import User from "../models/User.js";
+import { hydrateProjects } from "../utils/projectRelations.js";
 
 export const searchStudents = async (req, res) => {
   try {
@@ -73,10 +74,11 @@ export const getStudentProfile = async (req, res) => {
     const projects = await Project.find(projectFilter)
       .populate("student", "fullName email batchYear role")
       .sort({ createdAt: -1 });
+    const hydratedProjects = await hydrateProjects(projects);
 
     res.json({
       student,
-      projects
+      projects: hydratedProjects
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

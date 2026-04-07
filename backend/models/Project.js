@@ -22,24 +22,6 @@ const projectSchema = new mongoose.Schema(
       ref: "User",
       required: true
     },
-    techStack: [
-      {
-        type: String,
-        trim: true
-      }
-    ],
-    categories: [
-      {
-        type: String,
-        trim: true
-      }
-    ],
-    likes: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User"
-      }
-    ],
     approvalStatus: {
       type: String,
       enum: ["pending", "approved", "rejected"],

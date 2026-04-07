@@ -1,5 +1,11 @@
-const FILTER_TECH = ["React", "Node.js", "MongoDB", "Express", "Tailwind", "Python"];
-const FILTER_CATEGORIES = ["Web App", "AI/ML", "Mobile", "Open Source", "Research", "Design"];
+const FILTER_TECH = ["React", "Node.js", "MongoDB", "Express.js", "Tailwind CSS"];
+const FILTER_CATEGORIES = [
+  "Web Development",
+  "Machine Learning",
+  "Data Science",
+  "Mobile App",
+  "Cloud Computing"
+];
 
 const SidebarFilters = ({ filters, setFilters }) => {
   const updateField = (field, value) => {
