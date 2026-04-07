@@ -1,0 +1,56 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Sans+3:wght@400;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  background:
+    linear-gradient(rgba(23, 23, 23, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 23, 23, 0.06) 1px, transparent 1px),
+    radial-gradient(circle at top left, rgba(255, 213, 79, 0.14), transparent 26%),
+    radial-gradient(circle at top right, rgba(255, 144, 232, 0.10), transparent 22%),
+    linear-gradient(180deg, #fbf8f2 0%, #f6f1e8 100%);
+  background-size: 28px 28px, 28px 28px, auto, auto, auto;
+  background-position: 0 0, 0 0, 0 0, 100% 0, 0 0;
+}
+
+body {
+  font-family: "Source Sans 3", Arial, sans-serif;
+  color: #171717;
+  background: transparent;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+* {
+  scrollbar-width: thin;
+  box-sizing: border-box;
+}
+
+a,
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+::selection {
+  background: #ff90e8;
+  color: #171717;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: "Space Grotesk", "Source Sans 3", sans-serif;
+}
